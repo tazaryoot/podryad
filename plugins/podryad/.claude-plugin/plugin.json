@@ -1,8 +1,8 @@
 {
   "name": "podryad",
   "displayName": "Podryad",
-  "version": "0.1.0",
-  "description": "Connect projects to manage tickets and large features.",
+  "version": "0.2.0",
+  "description": "Plan tickets and versions and take them through verified delivery.",
   "author": {
     "name": "Podryad"
   }

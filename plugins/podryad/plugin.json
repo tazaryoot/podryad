@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "podryad",
-  "version": "0.1.0",
-  "description": "Connect projects to manage tickets and large features.",
+  "version": "0.2.0",
+  "description": "Plan tickets and versions and take them through verified delivery.",
   "author": {
     "name": "Podryad"
   },
@@ -10,9 +10,9 @@
     "com.openai": {
       "interface": {
         "displayName": "Podryad",
-        "shortDescription": "Connect projects for ticket workflows",
+        "shortDescription": "Plan, verify, and deliver tickets and versions",
         "category": "Productivity",
-        "defaultPrompt": ["Connect this project"]
+        "defaultPrompt": ["Connect this project", "Take a ticket through acceptance", "Review a ticket at a specific commit"]
       }
     }
   }

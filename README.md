@@ -1,6 +1,6 @@
 # Podryad
 
-Podryad helps you manage tickets and large features according to your project's rules. Version `0.1.0` reads the repository and reports where issues are tracked, which checks are required, and how work is reviewed and delivered.
+Podryad reads your project's tracker, verification, and delivery rules. It can review a candidate at an exact SHA, take a ticket through independent acceptance, and coordinate an agreed version scope.
 
 ## Codex
 
@@ -11,7 +11,7 @@ codex plugin marketplace add "$PWD"
 codex plugin add podryad@podryad-local
 ```
 
-Start a new local chat in the project you want to connect. Select **Podryad** from the `@` menu and ask it to "Connect this project." If the plugin is missing from the menu, restart the app.
+Start a new local chat in the project you want to use. Select **Podryad** from the `@` menu and ask it to `Connect this project`, `Take ticket #42 through acceptance`, or `Review ticket #42 at <commit SHA>`. If the plugin is missing from the menu, restart the app.
 
 ## Claude Code
 
@@ -22,7 +22,17 @@ claude plugin marketplace add "$PWD"
 claude plugin install podryad@podryad-local
 ```
 
-Start Claude Code in the project you want to connect and run `/podryad:setup-project`.
+Start Claude Code in the project you want to use. Run `/podryad:setup-project` to discover its rules, `/podryad:manage-ticket #42` to manage a ticket, or `/podryad:review-candidate #42 <commit SHA>` to review a candidate.
+
+## Plan and deliver a version
+
+Ask Podryad to refine an idea, plan a version, or finish the tickets in an existing version. Podryad uses the tracker configured by the project and records the approved scope, dependencies, and verification results for later chats.
+
+- `Plan version 1.2` proposes a scope for approval.
+- `Finish the tickets in version 1.2` coordinates the agreed tickets through closure and reports their verification results.
+- `Publish version 1.2` uses the project's release procedure after checking readiness.
+
+For a complex feature, Podryad points to Matt Pocock's `grill-with-docs`, `to-spec`, and `to-tickets` skills at the appropriate step. Invoke those skills explicitly to refine the feature, publish its specification, and approve its ticket breakdown.
 
 ## Shared package
 
