@@ -1,0 +1,9 @@
+{
+  "name": "podryad",
+  "displayName": "Podryad",
+  "version": "0.1.0",
+  "description": "Connect projects to manage tickets and large features.",
+  "author": {
+    "name": "Podryad"
+  }
+}

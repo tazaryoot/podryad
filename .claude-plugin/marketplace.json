@@ -1,0 +1,14 @@
+{
+  "name": "podryad-local",
+  "description": "Local marketplace for Podryad.",
+  "owner": {
+    "name": "Podryad"
+  },
+  "plugins": [
+    {
+      "name": "podryad",
+      "source": "./plugins/podryad",
+      "category": "Productivity"
+    }
+  ]
+}
