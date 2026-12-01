@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "podryad",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Plan tickets and versions and take them through verified delivery.",
   "author": {
     "name": "Podryad"
