@@ -13,6 +13,8 @@ codex plugin add podryad@podryad-local
 
 Start a new local chat in the project you want to use. Select **Podryad** from the `@` menu and ask it to `Connect this project`, `Take ticket #42 through acceptance`, or `Review ticket #42 at <commit SHA>`. If the plugin is missing from the menu, restart the app.
 
+For local Codex runs, Podryad uses Python 3 to read token usage from the PM and implementer session logs and update the project's routing entry. If the logs or ticket-specific counters are unavailable, the entry records the reason.
+
 ## Claude Code
 
 Run these commands from the Podryad repository root.
