@@ -35,6 +35,13 @@ When you ask Podryad to take a ticket, it sends the implementation to a separate
 
 For local Codex runs, Podryad uses Python 3 to read token usage from the session logs and update the project's routing entry. It tracks the chat that coordinates the work and the agent that implements it separately. If a coordination turn covers several tickets, Podryad records its usage once and links it from each ticket. It saves the final usage entry after the implementing agent finishes and records the reason if any usage data is unavailable.
 
+## Consult a specialist
+
+- `Open a designer chat for the settings screen` gives the designer a brief and saves the chat link. You can also give Podryad a link to a chat you already opened.
+- `We talked to the designer` asks Podryad to read the saved chat and bring back the agreed decisions and open questions.
+
+Use these requests in the project chat. Podryad saves the link and outcome in the project's local handoff location or in `.podryad/consultations/`. Automatic opening and retrieval use the client's chat tools. In clients without those tools, bring back the link and a summary from the specialist.
+
 ## Plan and deliver a version
 
 Ask Podryad to refine an idea, plan a version, or finish the tickets in an existing version. Podryad uses the tracker configured by the project and records the approved scope, dependencies, and verification results for later chats.
