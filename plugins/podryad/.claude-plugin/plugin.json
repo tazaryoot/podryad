@@ -1,7 +1,7 @@
 {
   "name": "podryad",
   "displayName": "Podryad",
-  "version": "0.2.2",
+  "version": "0.2.4",
   "description": "Plan tickets and versions and take them through verified delivery.",
   "author": {
     "name": "Podryad"

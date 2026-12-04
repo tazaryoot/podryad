@@ -110,6 +110,56 @@ class CodexUsageTests(unittest.TestCase):
         self.assertTrue(pm["active"])
         self.assertEqual(pm["usage"], good)
 
+    def test_shared_pm_usage_is_written_once_and_linked_from_each_ticket(self):
+        self.rollout(PM, start(ACCEPT), context(ACCEPT), sample(PM, ACCEPT, "shared", counts(10, 7, 2)), end(ACCEPT))
+        self.rollout(WORKER, start(WORK, ACCEPT), sample(WORKER, WORK, "work", counts(9, 3, 1)), end(WORK))
+        self.rollout(OTHER, start(PUBLISH, ACCEPT), sample(OTHER, PUBLISH, "other", counts(15, 11, 2)), end(PUBLISH))
+        anchor = self.home / "274.md"
+        second = self.home / "275.md"
+        anchor.write_text("# Ticket 274\n", encoding="utf-8")
+        second.write_text("# Ticket 275\n", encoding="utf-8")
+        ref = f"{PM}:{ACCEPT}"
+        group = ["shared", "--run", "274-275", "--ticket", "#274", "--ticket", "#275",
+                 "--shared-pm-turn", ref, "--shared-pm-turn", ref, "--routing-log", anchor]
+
+        result = json.loads(self.run_tool(*group))
+        self.assertEqual(result["roles"][0]["usage"], counts(10, 7, 2))
+        for entry, worker in ((anchor, WORKER), (second, OTHER)):
+            pm, _ = self.report("--shared-pm-turn", ref, "--worker", worker,
+                                "--routing-log", entry, "--shared-record", anchor)
+            self.assertEqual(pm["status"], "shared")
+            self.assertIsNone(pm["usage"])
+            self.assertEqual(pm["settings"], [{"model": "test-model", "effort": "high"}])
+
+        before = anchor.read_bytes()
+        self.run_tool(*group)
+        self.assertEqual(anchor.read_bytes(), before)
+        self.assertEqual(anchor.read_text(encoding="utf-8").count("**Shared Codex PM usage"), 1)
+        self.assertIn("[run record](274.md)", second.read_text(encoding="utf-8"))
+        self.assertNotIn("**Shared Codex PM usage", second.read_text(encoding="utf-8"))
+
+    def test_final_usage_waits_for_worker_and_keeps_prior_entry(self):
+        self.rollout(PM, start(CLOSE), sample(PM, CLOSE, "pm", counts(5, 3, 1)), partial=True)
+        observed = sample(WORKER, PUBLISH, "first", counts(7, 3, 2))
+        self.rollout(WORKER, start(PUBLISH, CLOSE), observed)
+        entry = self.home / "ticket.md"
+        entry.write_text("# Ticket\n", encoding="utf-8")
+        args = ["report", "--phase", "full", "--pm-turn", f"{PM}:{CLOSE}", "--worker", WORKER, "--routing-log", entry]
+
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            self.run_tool(*args)
+        self.assertEqual(error.exception.returncode, 75)
+        self.assertEqual(entry.read_text(encoding="utf-8"), "# Ticket\n")
+
+        self.rollout(WORKER, start(PUBLISH, CLOSE), observed,
+                     sample(WORKER, PUBLISH, "last", counts(2, 1, 1)), end(PUBLISH))
+        result = json.loads(self.run_tool(*args))
+        pm, worker = result["roles"]
+        self.assertTrue(pm["active"])
+        self.assertFalse(worker["active"])
+        self.assertEqual(worker["usage"], counts(9, 4, 3))
+        self.assertEqual(result["write_status"], "saved")
+
 
 if __name__ == "__main__":
     unittest.main()

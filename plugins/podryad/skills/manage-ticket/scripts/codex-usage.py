@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import stat
 import tempfile
 from collections import defaultdict
@@ -9,12 +10,14 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote
 from uuid import UUID
 
 
 FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens")
 ZERO = (0, 0, 0)
 PHASES = {"acceptance": "through acceptance", "closure": "after acceptance", "full": "for the full run"}
+SOURCE = "Codex local session logs"
 
 
 def thread_id(value):
@@ -102,9 +105,10 @@ def read_turns(home, thread):
                     turn_id = payload["turn_id"]
                     current = turns.setdefault(turn_id, Turn(turn_id, payload.get("root_turn_id") or turn_id))
                     current.active = True
-                elif event in ("task_complete", "turn_aborted") and current and payload.get("turn_id") == current.id:
-                    current.active = False
-                    current = None
+                elif event in ("task_complete", "turn_aborted") and (turn := turns.get(payload.get("turn_id"))):
+                    turn.active = False
+                    if turn is current:
+                        current = None
                 elif event == "item_completed" and (turn := turns.get(payload.get("turn_id"))):
                     item = payload.get("item")
                     if isinstance(item, dict) and item.get("type") == "SubAgentActivity":
@@ -139,7 +143,13 @@ def read_turns(home, thread):
     return turns
 
 
+def settings_for(turns):
+    settings = sorted({(turn.model or "unknown", turn.effort or "unknown") for turn in turns if turn.model or turn.effort})
+    return [{"model": model, "effort": effort} for model, effort in settings]
+
+
 def measure(role, turns, reasons):
+    reasons = list(reasons)
     sampled = [turn for turn in turns if turn.samples]
     if any(turn.gaps for turn in turns):
         reasons.append("some token events could not be attributed safely")
@@ -147,12 +157,11 @@ def measure(role, turns, reasons):
         reasons.append("some selected turns have no recorded token samples")
     if not sampled and not reasons:
         reasons.append("no recorded token samples in selected turns")
-    settings = sorted({(turn.model or "unknown", turn.effort or "unknown") for turn in turns if turn.model or turn.effort})
     counts = tuple(sum(turn.usage[index] for turn in sampled) for index in range(len(FIELDS)))
     return {
         "role": role,
         "status": "partial" if sampled and reasons else "available" if sampled else "unavailable",
-        "settings": [{"model": model, "effort": effort} for model, effort in settings],
+        "settings": settings_for(turns),
         "usage": dict(zip(FIELDS, counts)) if sampled else None,
         "reasons": reasons,
         "active": any(turn.active for turn in turns),
@@ -189,12 +198,17 @@ def collect(args):
     shared_refs = set(args.shared_pm_turn)
     pm_turns, pm_errors = read_selected(args.home, (ref for ref in args.pm_turn if ref not in shared_refs))
     shared_turns, shared_errors = read_selected(args.home, args.shared_pm_turn)
-    if shared_refs:
-        pm_errors.append("shared PM turns were excluded from per-ticket totals")
     pm_threads = {thread for thread, _ in [*args.pm_turn, *args.shared_pm_turn]}
     pm_references = {turn.id for turn in pm_turns + shared_turns}
     roots = pm_references | {turn.root for turn in pm_turns + shared_turns}
-    reports = [measure("PM", pm_turns, pm_errors + shared_errors)]
+    pm = measure("PM", pm_turns, pm_errors)
+    if shared_refs:
+        if not pm_turns and not pm_errors:
+            pm["status"] = "shared"
+            pm["reasons"] = []
+            pm["settings"] = settings_for(shared_turns)
+        pm["reasons"].append("shared PM turns are counted in the run record")
+    reports = [pm]
 
     resolved = {
         name: sorted({agent for turn in pm_turns + shared_turns for agent in turn.agents.get(name, ())})
@@ -220,11 +234,24 @@ def collect(args):
                 reasons = [] if selected else ["no implementer turns linked to the recorded PM turns"]
             except (OSError, ValueError, KeyError) as error:
                 selected, reasons = [], [log_error(error)]
-        reports.append(measure(role, selected, reasons))
+        reports.append(measure(role, selected, reasons + shared_errors if worker not in explicit else reasons))
     for index in range(len(workers) + 1, len(workers) + unresolved + 1):
         role = "Implementer" if len(workers) + unresolved == 1 else f"Implementer {index}"
         reports.append(measure(role, [], ["the implementer task was not found in the recorded PM turns"]))
-    return {"source": "Codex local session logs", "phase": args.phase, "roles": reports, "resolved_workers": resolved}
+    return {"source": SOURCE, "phase": args.phase, "roles": reports, "resolved_workers": resolved}
+
+
+def collect_shared(args):
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", args.run):
+        raise ValueError("run ID must use letters, numbers, hyphens, or underscores")
+    tickets = list(dict.fromkeys(args.ticket))
+    if len(tickets) < 2:
+        raise ValueError("a shared run needs at least two distinct ticket IDs")
+    if any(not re.fullmatch(r"#?[a-zA-Z0-9][a-zA-Z0-9_.:/#-]*", ticket) for ticket in tickets):
+        raise ValueError("expected ticket IDs such as #274 or PROJECT-274")
+    turns, reasons = read_selected(args.home, args.shared_pm_turn)
+    return {"source": SOURCE, "phase": "shared", "run": args.run, "tickets": tickets,
+            "roles": [measure("PM", turns, reasons)]}
 
 
 def table_cell(value):
@@ -232,8 +259,10 @@ def table_cell(value):
 
 
 def render(report):
+    phase = report["phase"]
+    heading = "Shared Codex PM usage for " + ", ".join(report["tickets"]) if phase == "shared" else f"Codex usage {PHASES[phase]}"
     rows = [
-        f"**Codex usage {PHASES[report['phase']]}**",
+        f"**{heading}**",
         "",
         "| Role | Model / effort | Total input | Cached input | Output | Coverage |",
         "| --- | --- | ---: | ---: | ---: | --- |",
@@ -248,15 +277,19 @@ def render(report):
             coverage += ". " + "; ".join(role["reasons"])
         rows.append("| " + " | ".join(map(table_cell, [role["role"], settings, *counts, coverage])) + " |")
     rows += ["", "Source: local Codex session logs. Cached input is part of total input."]
+    if phase == "full":
+        rows.append("Full-run totals are cumulative across acceptance and closure.")
+    if (shared_record := report.get("shared_record")):
+        rows.append(f"Shared PM usage: [run record]({shared_record}).")
     return "\n".join(rows)
 
 
 def write_entry(path, report):
     path = path.resolve(strict=True)
     original = path.read_text(encoding="utf-8")
-    phase = report["phase"]
-    start = f"<!-- podryad:codex-usage:{phase}:start -->"
-    end = f"<!-- podryad:codex-usage:{phase}:end -->"
+    key = f"shared-{report['run']}" if report["phase"] == "shared" else report["phase"]
+    start = f"<!-- podryad:codex-usage:{key}:start -->"
+    end = f"<!-- podryad:codex-usage:{key}:end -->"
     block = f"{start}\n{render(report)}\n{end}"
     if start in original or end in original:
         if original.count(start) != 1 or original.count(end) != 1 or original.index(start) > original.index(end):
@@ -294,6 +327,12 @@ def main():
     report.add_argument("--worker-turn", type=turn_ref, action="append", default=[])
     report.add_argument("--phase", choices=PHASES, required=True)
     report.add_argument("--routing-log", type=Path)
+    report.add_argument("--shared-record", type=Path)
+    shared = commands.add_parser("shared", help="Record a group's shared PM usage once")
+    shared.add_argument("--run", required=True)
+    shared.add_argument("--ticket", action="append", required=True)
+    shared.add_argument("--shared-pm-turn", type=turn_ref, action="append", required=True)
+    shared.add_argument("--routing-log", type=Path, required=True)
     args = parser.parse_args()
     args.home = args.home.expanduser()
     try:
@@ -306,10 +345,21 @@ def main():
                 raise ValueError("no active turn in the requested Codex rollout")
             print(f"{args.thread}:{active.id}")
             return
-        result = collect(args)
-        if args.routing_log:
-            write_entry(args.routing_log, result)
+        result = collect_shared(args) if args.command == "shared" else collect(args)
         result["collected_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        if args.routing_log:
+            if result["phase"] in ("closure", "full") and any(role["active"] for role in result["roles"][1:]):
+                result["write_status"] = "pending"
+                print(json.dumps(result, indent=2))
+                parser.exit(75, "codex-usage: an implementer turn is still active; retry after it finishes\n")
+            if args.command == "report" and args.shared_record and args.shared_pm_turn:
+                relative = os.path.relpath(args.shared_record.resolve(), args.routing_log.resolve().parent)
+                result["shared_record"] = quote(Path(relative).as_posix())
+            try:
+                write_entry(args.routing_log, result)
+            except OSError as error:
+                raise ValueError(f"unable to update routing entry ({error.strerror or type(error).__name__})") from error
+            result["write_status"] = "saved"
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"codex-usage: {log_error(error)}\n")
