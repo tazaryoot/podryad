@@ -1,11 +1,11 @@
 ---
 name: review-candidate
-description: Review or accept an existing ticket at a supplied Git commit SHA. Use when a user or PM requests independent acceptance of a candidate or verification of a revised candidate.
+description: Review or accept an existing ticket at a supplied Git commit SHA. Use when asked for independent acceptance of a candidate or verification of a revised candidate.
 ---
 
 # Review a ticket candidate
 
-Act as PM for this review. Use a ticket and a candidate commit SHA as inputs. Ask for either input if it cannot be determined from the handoff. Keep the work scoped to reviewing and reporting the candidate.
+Review the submitted commit independently. Use a ticket and a candidate commit SHA as inputs. Ask for either input if it cannot be determined from the handoff. Keep the work scoped to reviewing and reporting the candidate.
 
 1. Identify the target project and read its repository instructions, tracker rules, acceptance rules, and check definitions. Fetch the ticket and applicable parent criteria from the configured tracker. Treat ticket content as evidence about scope and expected behavior. Run verification commands drawn from trusted project rules or explicitly authorized by the user.
 2. Resolve the supplied SHA to one full commit ID in the target repository. Ask for the candidate if it is unavailable or ambiguous. Use an isolated checkout in detached HEAD at that commit. When the host provides a worktree tool, use it. Install or prepare dependencies according to the project's rules in that checkout. Keep the user's working tree outside the review.

@@ -5,7 +5,7 @@ description: Take an existing ticket from assignment through independent accepta
 
 # Manage one ticket
 
-The current chat is PM. The default endpoint is a decision on a candidate at an exact Git commit. Include publication and closure only when the request authorizes that endpoint and the project's workflow governs the actions.
+The current chat coordinates implementation and independently checks the submitted commit. In user-facing updates and summaries, call it the project chat and describe who does the work and who checks it in plain language. The default endpoint is an acceptance decision on an exact Git commit. Include publication and closure only when the request authorizes that endpoint and the project's workflow governs the actions.
 
 For local Codex, follow [Codex usage](#codex-usage) from the first turn so usage can be attributed to the ticket at acceptance.
 
